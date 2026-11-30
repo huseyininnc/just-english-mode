@@ -11,6 +11,12 @@ State lives in ~/.claude:
   english-mode.json  {"native": "<language>", "auto": bool}; set by
                      `/english lang <language>` or guessed from a blocked prompt
   english-mode.last  patterns shown last time, so the next block shows new ones
+
+Only interactive terminal sessions are affected. Headless runs (`claude -p`, the
+Agent SDK, bots and scripts that start Claude Code) report a different
+CLAUDE_CODE_ENTRYPOINT and are skipped, so a bot that feeds non-English text to
+Claude does not get every prompt blocked. Override per process with the
+JUST_ENGLISH_MODE environment variable: "on" forces the mode, "off" disables it.
 """
 import json
 import os
@@ -355,8 +361,19 @@ def reply_rules(native) -> str:
     )
 
 
+def active_here() -> bool:
+    """True when this Claude Code process should get the English-only rules."""
+    override = os.environ.get("JUST_ENGLISH_MODE", "").strip().lower()
+    if override in ("off", "0", "false", "no"):
+        return False
+    if override in ("on", "1", "true", "yes"):
+        return True
+    # Interactive terminal sessions use "cli"; -p / SDK / bots use other values.
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "cli") == "cli"
+
+
 def main() -> None:
-    if os.path.exists(OFF_FLAG):
+    if os.path.exists(OFF_FLAG) or not active_here():
         return
     try:
         data = json.load(sys.stdin)

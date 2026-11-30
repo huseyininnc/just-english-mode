@@ -79,3 +79,9 @@ State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (
 ## License
 
 MIT
+
+## Headless sessions and bots
+
+The mode only applies to interactive terminal sessions. Runs started with `claude -p`, the Agent SDK, or any bot or
+script that drives Claude Code are skipped, so they keep working with prompts in any language. To change this for one
+process, set `JUST_ENGLISH_MODE=on` (force the mode) or `JUST_ENGLISH_MODE=off` (disable it) in its environment.
