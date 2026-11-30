@@ -5,7 +5,7 @@
     {
       "name": "just-english-mode",
       "source": "./",
-      "description": "Practice English while you work with Claude Code. For Turkish speakers."
+      "description": "Practice English while you work with Claude Code. Prompts in other languages are blocked with sentence patterns to try."
     }
   ]
 }
