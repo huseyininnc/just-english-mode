@@ -1,0 +1,11 @@
+{
+  "name": "just-english-mode",
+  "owner": { "name": "huseyininnc" },
+  "plugins": [
+    {
+      "name": "just-english-mode",
+      "source": "./",
+      "description": "Practice English while you work with Claude Code. For Turkish speakers."
+    }
+  ]
+}

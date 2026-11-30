@@ -1,0 +1,10 @@
+{
+  "name": "just-english-mode",
+  "version": "0.1.0",
+  "description": "Write your prompts in English. Turkish prompts are blocked with 3 sentence patterns; English prompts get a corrected sentence first and 3 patterns for the next message.",
+  "author": { "name": "huseyininnc" },
+  "homepage": "https://github.com/huseyininnc/just-english-mode",
+  "repository": "https://github.com/huseyininnc/just-english-mode",
+  "license": "MIT",
+  "keywords": ["english", "learning", "language", "turkish", "hook"]
+}

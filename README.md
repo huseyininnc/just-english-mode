@@ -1,0 +1,81 @@
+# just-english-mode
+
+A Claude Code plugin for people who want to get better at English while they work.
+
+Turn it on and Claude only accepts prompts written in English. Every reply starts with your sentence rewritten in correct English and ends with three sentence patterns you can use next. You practice writing English every time you ask Claude for something, without stopping to study.
+
+![demo](docs/demo.gif)
+
+## What happens
+
+You write in another language. The prompt never reaches Claude (so it costs no tokens) and you see:
+
+```
+English only, please! Write your message in English and send it again.
+Try these:
+  1. There is an error in ___. Please fix it.
+  2. ___ does not work. Can you find the problem?
+  3. I see this error: ___. What is wrong?
+```
+
+The patterns change every time. In the middle of a conversation they come from Claude's last reply, so they fit what you are doing.
+
+You write in English, even broken English:
+
+```
+> there is a error in login page, pls fix
+```
+
+Claude does the work and replies like this:
+
+```
+Better: There is an error on the login page. Please fix it.
+
+(the answer: easy parts in very simple English, hard parts in your language)
+
+Try next:
+1. Please test ___ again.
+2. Why did ___ happen?
+3. Can you show me the new ___?
+```
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add huseyininnc/just-english-mode
+/plugin install just-english-mode@just-english-mode
+```
+
+Restart Claude Code. The mode is on by default. Needs `python3` on your PATH.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/english off` | Turn the mode off |
+| `/english on` | Turn it on again |
+| `/english lang Spanish` | Set your native language. Claude explains hard parts in it |
+| `/english status` | Show mode and language |
+
+If you don't set a language, the plugin guesses it from the first prompt it blocks. Until then Claude answers in simple English.
+
+## How it works
+
+It is a `UserPromptSubmit` hook (`scripts/english_mode.py`, no dependencies). Before a prompt goes to Claude, the script checks it:
+
+- letters outside ASCII (Turkish `ğış`, Spanish `ñ`, Cyrillic, Arabic, Chinese, Japanese, Korean and other scripts)
+- frequent words of Turkish, Spanish, Portuguese, German, French, Italian, Indonesian and Dutch typed without accents (`nasil`, `puedes`, `bitte`)
+
+Code blocks, `inline code`, file paths, URLs and pasted text are ignored, so you can paste an error message in any language.
+
+English prompts pass with a short note for Claude that asks for the `Better:` line and the `Try next:` patterns.
+
+The check is a heuristic. A short sentence in a language it has no word list for, typed without accents, can get through. Random letters like `asdasd` also pass.
+
+State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (your language), `english-mode.last` (patterns shown last, so they don't repeat).
+
+## License
+
+MIT
