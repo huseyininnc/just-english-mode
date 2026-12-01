@@ -12,6 +12,12 @@ State lives in ~/.claude:
                      native is set by `/english lang <language>` or guessed from a
                      blocked prompt, style by `/english style <standard|casual>`
   english-mode.last  patterns shown last time, so the next block shows new ones
+  english-mode.log   one JSON line per prompt: what the user wrote and the
+                     Better: line Claude gave back (or "blocked"), for review
+                     with `/english log`
+
+Run modes: no argument = UserPromptSubmit hook, `stop` = Stop hook that logs
+the Better: line, `log [N] [--all]` = print the last N log entries.
 
 Only interactive terminal sessions are affected. Headless runs (`claude -p`, the
 Agent SDK, bots and scripts that start Claude Code) report a different
@@ -24,12 +30,15 @@ import os
 import random
 import re
 import sys
+import time
 import unicodedata
 
 HOME = os.path.expanduser("~/.claude")
 OFF_FLAG = os.path.join(HOME, "english-mode.off")
 CONFIG_FILE = os.path.join(HOME, "english-mode.json")
 LAST_FILE = os.path.join(HOME, "english-mode.last")
+LOG_FILE = os.path.join(HOME, "english-mode.log")
+MAX_LOGGED_CHARS = 2000
 
 # Frequent words of other languages, written in plain ASCII (people often type
 # without accents). Words that are also common English words are left out.
@@ -385,6 +394,120 @@ def reply_rules(native, style="standard") -> str:
     )
 
 
+def append_log(entry: dict) -> None:
+    """Add one entry to the practice log. Never raises."""
+    entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **entry}
+    if isinstance(entry.get("input"), str):
+        entry["input"] = entry["input"][:MAX_LOGGED_CHARS]
+    try:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def read_log() -> list:
+    try:
+        with open(LOG_FILE, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def entry_text(d: dict) -> str:
+    content = (d.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+            return ""
+        return "\n".join(c.get("text", "") for c in content if isinstance(c, dict))
+    return ""
+
+
+def last_exchange(transcript_path: str):
+    """(prompt uuid, prompt text, assistant text after it) for the last typed prompt."""
+    try:
+        with open(transcript_path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 2_000_000))
+            lines = f.read().decode("utf-8", "ignore").splitlines()
+    except (OSError, TypeError):
+        return None
+    replies = []
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") == "assistant":
+            replies.append(entry_text(d))
+        elif d.get("type") == "user" and not d.get("isMeta"):
+            text = entry_text(d).strip()
+            if text and not text.startswith("<"):
+                return d.get("uuid"), text, "\n".join(reversed(replies))
+    return None
+
+
+def log_reply(data: dict) -> None:
+    """Stop hook: store the user's prompt with the Better:/Slang: lines Claude wrote."""
+    found = last_exchange(data.get("transcript_path", ""))
+    if not found:
+        return
+    uuid, prompt, reply = found
+    if re.match(r"^/\S*english\b", prompt):
+        return
+    if (data.get("last_assistant_message") or "").strip():
+        reply = reply or data["last_assistant_message"]
+    better = re.search(r"^\W*Better:\W*\s*(.+?)\s*$", reply, flags=re.M)
+    if not better:
+        return
+    log = read_log()
+    if uuid and any(e.get("id") == uuid for e in log[-20:]):
+        return
+    slang = re.search(r"^\W*Slang:\W*\s*(.+?)\s*$", reply, flags=re.M)
+    entry = {"id": uuid, "input": prompt, "better": better.group(1).strip("*` ")}
+    if slang:
+        entry["slang"] = slang.group(1)
+    entry["same"] = normalize(prompt) == normalize(entry["better"])
+    append_log(entry)
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def show_log(args: list) -> None:
+    """Print recent log entries for `/english log`."""
+    n = next((int(a) for a in args if a.isdigit()), 20)
+    log = read_log()
+    if "--all" not in args:
+        log = [e for e in log if not e.get("same")]
+    if not log:
+        print(f"No entries yet. The log is {LOG_FILE}.")
+        return
+    for e in log[-n:]:
+        print(f"[{e.get('ts', '')}]")
+        print(f"  you:    {e.get('input', '')}")
+        if e.get("blocked"):
+            print(f"  blocked ({e.get('lang') or 'not English'})")
+        else:
+            print(f"  better: {e.get('better', '')}")
+            if e.get("slang"):
+                print(f"  slang:  {e['slang']}")
+    total = read_log()
+    fixed = sum(1 for e in total if not e.get("blocked") and not e.get("same"))
+    blocked = sum(1 for e in total if e.get("blocked"))
+    print(f"\n{len(total)} prompts logged, {fixed} corrected, {blocked} blocked. File: {LOG_FILE}")
+
+
 def active_here() -> bool:
     """True when this Claude Code process should get the English-only rules."""
     override = os.environ.get("JUST_ENGLISH_MODE", "").strip().lower()
@@ -397,11 +520,18 @@ def active_here() -> bool:
 
 
 def main() -> None:
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    if mode == "log":
+        show_log(sys.argv[2:])
+        return
     if os.path.exists(OFF_FLAG) or not active_here():
         return
     try:
         data = json.load(sys.stdin)
     except ValueError:
+        return
+    if mode == "stop":
+        log_reply(data)
         return
     prompt = (data.get("prompt") or "").strip()
     if not prompt or re.match(r"^/\S*english\b", prompt):
@@ -413,6 +543,7 @@ def main() -> None:
         if guess and (not cfg.get("native") or cfg.get("auto")):
             cfg.update(native=guess, auto=True)
             save_config(cfg)
+        append_log({"input": prompt, "blocked": True, "lang": guess})
         print(json.dumps({
             "decision": "block",
             "reason": (

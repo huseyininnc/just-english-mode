@@ -59,6 +59,7 @@ Restart Claude Code. The mode is on by default. Needs `python3` on your PATH.
 | `/english lang Spanish` | Set your native language. Claude explains hard parts in it |
 | `/english style casual` | Learn chat English: the `Better:` line is how a native types on Discord (`idk`, `tbh`, `ngl`), with a `Slang:` line that explains each abbreviation |
 | `/english style standard` | Back to correct, neutral English (default) |
+| `/english log` | Show your last 20 prompts next to the `Better:` line Claude gave, plus notes on mistakes you repeat. `/english log 50` shows more, `--all` also shows prompts that needed no fix |
 | `/english status` | Show mode, language and style |
 
 If you don't set a language, the plugin guesses it from the first prompt it blocks. Until then Claude answers in simple English.
@@ -74,9 +75,11 @@ Code blocks, `inline code`, file paths, URLs and pasted text are ignored, so you
 
 English prompts pass with a short note for Claude that asks for the `Better:` line and the `Try next:` patterns.
 
+A `Stop` hook reads the finished reply and writes your prompt and the `Better:` line (and `Slang:` in casual style) to `~/.claude/english-mode.log`, one JSON object per line. Blocked prompts go there too. Nothing leaves your machine; delete the file to start over.
+
 The check is a heuristic. A short sentence in a language it has no word list for, typed without accents, can get through. Random letters like `asdasd` also pass.
 
-State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (your language and style), `english-mode.last` (patterns shown last, so they don't repeat).
+State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (your language and style), `english-mode.last` (patterns shown last, so they don't repeat), `english-mode.log` (your practice log).
 
 ## License
 
