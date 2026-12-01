@@ -25,6 +25,7 @@ CLAUDE_CODE_ENTRYPOINT and are skipped, so a bot that feeds non-English text to
 Claude does not get every prompt blocked. Override per process with the
 JUST_ENGLISH_MODE environment variable: "on" forces the mode, "off" disables it.
 """
+import difflib
 import json
 import os
 import random
@@ -484,9 +485,29 @@ def normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
+def word_diff(old: str, new: str, color: bool = False) -> str:
+    """Word-level diff: [-removed-] {+added+}, or red/green when color is on."""
+    a, b = old.split(), new.split()
+    if color:
+        rm, add = ("\033[31;9m", "\033[0m"), ("\033[32m", "\033[0m")
+    else:
+        rm, add = ("[-", "-]"), ("{+", "+}")
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            out.append(" ".join(a[i1:i2]))
+            continue
+        if i2 > i1:
+            out.append(rm[0] + " ".join(a[i1:i2]) + rm[1])
+        if j2 > j1:
+            out.append(add[0] + " ".join(b[j1:j2]) + add[1])
+    return " ".join(out)
+
+
 def show_log(args: list) -> None:
     """Print recent log entries for `/english log`."""
     n = next((int(a) for a in args if a.isdigit()), 20)
+    color = sys.stdout.isatty() and "--plain" not in args
     log = read_log()
     if "--all" not in args:
         log = [e for e in log if not e.get("same")]
@@ -500,6 +521,8 @@ def show_log(args: list) -> None:
             print(f"  blocked ({e.get('lang') or 'not English'})")
         else:
             print(f"  better: {e.get('better', '')}")
+            if not e.get("same"):
+                print(f"  diff:   {word_diff(e.get('input', ''), e.get('better', ''), color)}")
             if e.get("slang"):
                 print(f"  slang:  {e['slang']}")
     total = read_log()
