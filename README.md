@@ -57,7 +57,9 @@ Restart Claude Code. The mode is on by default. Needs `python3` on your PATH.
 | `/english off` | Turn the mode off |
 | `/english on` | Turn it on again |
 | `/english lang Spanish` | Set your native language. Claude explains hard parts in it |
-| `/english status` | Show mode and language |
+| `/english style casual` | Learn chat English: the `Better:` line is how a native types on Discord (`idk`, `tbh`, `ngl`), with a `Slang:` line that explains each abbreviation |
+| `/english style standard` | Back to correct, neutral English (default) |
+| `/english status` | Show mode, language and style |
 
 If you don't set a language, the plugin guesses it from the first prompt it blocks. Until then Claude answers in simple English.
 
@@ -74,7 +76,7 @@ English prompts pass with a short note for Claude that asks for the `Better:` li
 
 The check is a heuristic. A short sentence in a language it has no word list for, typed without accents, can get through. Random letters like `asdasd` also pass.
 
-State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (your language), `english-mode.last` (patterns shown last, so they don't repeat).
+State lives in `~/.claude`: `english-mode.off` (mode off), `english-mode.json` (your language and style), `english-mode.last` (patterns shown last, so they don't repeat).
 
 ## License
 

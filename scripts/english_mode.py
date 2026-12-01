@@ -8,8 +8,9 @@ version of the user's sentence and end it with 3 patterns for the next prompt.
 
 State lives in ~/.claude:
   english-mode.off   exists = mode off (`/english off`, `/english on`)
-  english-mode.json  {"native": "<language>", "auto": bool}; set by
-                     `/english lang <language>` or guessed from a blocked prompt
+  english-mode.json  {"native": "<language>", "auto": bool, "style": "standard"|"casual"};
+                     native is set by `/english lang <language>` or guessed from a
+                     blocked prompt, style by `/english style <standard|casual>`
   english-mode.last  patterns shown last time, so the next block shows new ones
 
 Only interactive terminal sessions are affected. Headless runs (`claude -p`, the
@@ -94,6 +95,9 @@ only very now again make add fix run test show tell help use change remove
 write read open close find check start stop give get set want need like know
 see look try work works working error bug file code page app line it's don't
 can't doesn't isn't i'm let's one two three up down out
+""".split()) | set("""
+thx ty pls plz idk ik ig imo tbh ngl lol lmao btw rn fr u ur r ya yeah yep
+nah gonna wanna gotta kinda lemme dunno bro dude omg wtf smh brb gg np yw
 """.split())
 
 SCRIPT_LANGUAGE = [
@@ -339,7 +343,7 @@ def block_suggestions(prompt: str, transcript_path: str) -> str:
     return head + "\n" + "\n".join(f"  {i}. {t}" for i, t in enumerate(items, 1))
 
 
-def reply_rules(native) -> str:
+def reply_rules(native, style="standard") -> str:
     if native:
         lang_rule = (
             f"The user's native language is {native}. Reply in {native}; explain easy "
@@ -351,13 +355,33 @@ def reply_rules(native) -> str:
             "Reply in simple English (A2 level, short sentences). The user can set a "
             "native language with `/english lang <language>`."
         )
+    if style == "casual":
+        gloss = f" in {native}" if native else ""
+        style_rule = (
+            "STYLE = CASUAL: the user wants to learn everyday online chat English, the "
+            "way teens and young people text on Discord. START the reply with one line "
+            "'Better: <the user's message rewritten as a native speaker would type it in "
+            "a casual chat>': mostly lowercase, short, light punctuation, common "
+            "abbreviations where a native would really use them (idk, tbh, ngl, btw, rn, "
+            "fr, imo, thx, lol, u, gonna, wanna). Keep the meaning; fix real mistakes "
+            "(wrong word, wrong order) but do not make it formal. Do not stuff in slang "
+            "that sounds forced. On the next line write 'Slang: ' and explain each "
+            f"abbreviation or slang word used in the Better line or in the user's message"
+            f"{gloss} (e.g. 'idk = I don't know'); skip this line if there is none. END "
+            "the reply with 'Try next:' and 3 short casual chat-style patterns (use ___ "
+            "for blanks) the user can use for their likely next prompt."
+        )
+    else:
+        style_rule = (
+            "START the reply with one line 'Better: <the user's message rewritten in "
+            "correct, natural English>' with no explanation (if it is already perfect, "
+            "repeat it as is). END the reply with 'Try next:' and 3 short A2-level "
+            "English sentence patterns (use ___ for blanks) that the user can use for "
+            "their likely next prompt."
+        )
     return (
         "ENGLISH PRACTICE MODE ON (just-english-mode plugin): the user writes in English "
-        f"to practice. {lang_rule} START the reply with one line "
-        "'Better: <the user's message rewritten in correct, natural English>' with no "
-        "explanation (if it is already perfect, repeat it as is). END the reply with "
-        "'Try next:' and 3 short A2-level English sentence patterns (use ___ for blanks) "
-        "that the user can use for their likely next prompt."
+        f"to practice. {lang_rule} {style_rule}"
     )
 
 
@@ -401,7 +425,7 @@ def main() -> None:
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
-            "additionalContext": reply_rules(cfg.get("native")),
+            "additionalContext": reply_rules(cfg.get("native"), cfg.get("style", "standard")),
         }
     }))
 
