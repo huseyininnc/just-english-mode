@@ -474,6 +474,7 @@ def log_reply(data: dict) -> None:
     if uuid and any(e.get("id") == uuid for e in log[-20:]):
         return
     slang = re.search(r"^\W*Slang:\W*\s*(.+?)\s*$", reply, flags=re.M)
+    prompt = re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " [pasted] ", prompt, flags=re.S).strip()
     entry = {"id": uuid, "input": prompt, "better": better.group(1).strip("*` ")}
     if slang:
         entry["slang"] = slang.group(1)
