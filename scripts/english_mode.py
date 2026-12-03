@@ -237,6 +237,18 @@ def from_history(transcript_path: str) -> list:
     return []
 
 
+# Prompts Claude Code writes itself, not the user: background task and agent results, local
+# command echoes. They arrive through UserPromptSubmit like typed prompts but must pass as is.
+MACHINE_PROMPT = re.compile(
+    r"^<(task-notification|system-reminder|local-command-[a-z]+|command-(name|message|args)"
+    r"|bash-(input|stdout|stderr))>"
+)
+
+
+def is_machine_prompt(prompt: str) -> bool:
+    return bool(MACHINE_PROMPT.match(prompt))
+
+
 def strip_non_prose(text: str) -> str:
     text = re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", text, flags=re.S)
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
@@ -558,7 +570,7 @@ def main() -> None:
         log_reply(data)
         return
     prompt = (data.get("prompt") or "").strip()
-    if not prompt or re.match(r"^/\S*english\b", prompt):
+    if not prompt or re.match(r"^/\S*english\b", prompt) or is_machine_prompt(prompt):
         return
 
     cfg = load_config()
