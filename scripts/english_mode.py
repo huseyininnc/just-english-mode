@@ -237,11 +237,12 @@ def from_history(transcript_path: str) -> list:
     return []
 
 
-# Prompts Claude Code writes itself, not the user: background task and agent results, local
-# command echoes. They arrive through UserPromptSubmit like typed prompts but must pass as is.
+# Prompts the user did not type: background task and agent results, local command echoes,
+# messages from other Claude sessions. They arrive through UserPromptSubmit like typed prompts
+# but must pass as is. The tag may carry attributes (<cross-session-message from="...">).
 MACHINE_PROMPT = re.compile(
     r"^<(task-notification|system-reminder|local-command-[a-z]+|command-(name|message|args)"
-    r"|bash-(input|stdout|stderr))>"
+    r"|bash-(input|stdout|stderr)|cross-session-message|agent-message|teammate-message)(\s[^>]*)?>"
 )
 
 
